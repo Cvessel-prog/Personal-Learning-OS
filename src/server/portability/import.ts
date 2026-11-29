@@ -3,44 +3,11 @@ import { revalidatePath } from "next/cache";
 import { getWorkspaceContext } from "@/server/workspace/context";
 import { portableTables, type PortableSnapshot, type PortableTable, type PortabilityResult } from "@/types/portability";
 
-export class ImportValidationError extends Error {}
+import { ImportValidationError, isRecord, prepareRows } from "./prepare-rows";
 
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export { ImportValidationError } from "./prepare-rows";
+
 const maxImportedRows = 2000;
-
-const insertColumns: Record<PortableTable, readonly string[]> = {
-  notes: ["id", "note_type", "title", "content_markdown", "editor_jsonb", "excerpt", "status", "captured_at", "last_opened_at", "current_version_no", "created_at", "updated_at", "deleted_at"],
-  note_versions: ["id", "note_id", "version_no", "title", "content_markdown", "editor_jsonb", "save_source", "change_summary", "created_at"],
-  knowledge: ["id", "title", "summary", "body_markdown", "category", "mastery_level", "status", "current_version_no", "last_reviewed_at", "next_review_at", "created_at", "updated_at", "deleted_at"],
-  knowledge_versions: ["id", "knowledge_id", "version_no", "title", "summary", "body_markdown", "category", "mastery_level", "change_reason", "created_at"],
-  projects: ["id", "name", "slug", "goal", "description", "tech_stack_jsonb", "status", "progress_percent", "start_date", "target_date", "repo_url", "last_activity_at", "created_at", "updated_at", "deleted_at"],
-  tasks: ["id", "project_id", "title", "description", "task_kind", "status", "priority", "due_at", "completed_at", "created_at", "updated_at", "deleted_at"],
-  experiments: ["id", "project_id", "title", "goal", "environment_markdown", "procedure_markdown", "result_markdown", "problem_markdown", "solution_markdown", "conclusion_markdown", "status", "started_at", "ended_at", "created_at", "updated_at", "deleted_at"],
-  reflections: ["id", "title", "reflection_type", "current_version_no", "current_summary", "status", "started_at", "last_reflected_at", "created_at", "updated_at", "deleted_at"],
-  reflection_versions: ["id", "reflection_id", "version_no", "initial_understanding", "trigger_event", "discovered_problem", "error_point", "error_cause", "revised_understanding", "current_limitations", "next_action", "evidence_markdown", "change_summary", "created_at"],
-  topics: ["id", "name", "slug", "description", "color", "created_at", "updated_at"],
-  tags: ["id", "name", "slug", "created_at", "updated_at"],
-  timeline_events: ["id", "event_type", "entity_type", "entity_id", "actor_type", "actor_id", "title", "summary", "payload_jsonb", "occurred_at", "created_at"],
-  learning_evidence: ["id", "knowledge_id", "reflection_id", "reflection_version_id", "project_id", "experiment_id", "note_id", "knowledge_version_id", "evidence_type", "title", "description", "source", "created_at"],
-  knowledge_gaps: ["id", "knowledge_id", "topic_id", "project_id", "title", "description", "gap_type", "severity", "status", "confidence", "created_at", "resolved_at"],
-  note_topics: ["note_id", "topic_id", "created_at"],
-  knowledge_topics: ["knowledge_id", "topic_id", "created_at"],
-  note_tags: ["note_id", "tag_id", "created_at"],
-  knowledge_tags: ["knowledge_id", "tag_id", "created_at"],
-  note_knowledge: ["note_id", "knowledge_id", "created_at"],
-  note_projects: ["note_id", "project_id", "created_at"],
-  note_tasks: ["note_id", "task_id", "created_at"],
-  knowledge_projects: ["knowledge_id", "project_id", "created_at"],
-  knowledge_tasks: ["knowledge_id", "task_id", "created_at"],
-  knowledge_relations: ["knowledge_id", "related_knowledge_id", "relation_type", "weight", "created_at"],
-  experiment_notes: ["experiment_id", "note_id", "created_at"],
-  experiment_knowledge: ["experiment_id", "knowledge_id", "created_at"],
-  reflection_topics: ["reflection_id", "topic_id", "created_at"],
-  reflection_notes: ["reflection_id", "note_id", "created_at"],
-  reflection_knowledge: ["reflection_id", "knowledge_id", "created_at"],
-  reflection_projects: ["reflection_id", "project_id", "created_at"],
-  reflection_tasks: ["reflection_id", "task_id", "created_at"],
-};
 
 const importOrder: readonly PortableTable[] = [
   "topics",
@@ -76,10 +43,6 @@ const importOrder: readonly PortableTable[] = [
   "timeline_events",
 ];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function validateSnapshot(value: unknown): PortableSnapshot {
   if (!isRecord(value) || value.format !== "personal-learning-os" || value.schemaVersion !== 1 || !isRecord(value.workspace) || !isRecord(value.data)) {
     throw new ImportValidationError("不支持的 JSON 导出格式。请使用 Personal Learning OS 导出的 JSON 文件。");
@@ -102,24 +65,6 @@ function validateSnapshot(value: unknown): PortableSnapshot {
     },
     data,
   };
-}
-
-function prepareRows(table: PortableTable, rows: Array<Record<string, unknown>>, workspaceId: string, userId: string) {
-  return rows.map((row) => {
-    if (!isRecord(row)) throw new ImportValidationError("JSON 中包含无效记录。");
-    const columns = insertColumns[table];
-    const prepared: Record<string, unknown> = { workspace_id: workspaceId, created_by: userId };
-    if (columns.includes("id")) {
-      if (typeof row.id !== "string" || !uuidPattern.test(row.id)) throw new ImportValidationError("JSON 中包含无效记录 ID。");
-    }
-    for (const column of columns) {
-      if (column in row) prepared[column] = row[column];
-    }
-    if (table === "timeline_events") {
-      prepared.actor_id = prepared.actor_type === "user" ? userId : null;
-    }
-    return prepared;
-  });
 }
 
 function refreshImportedData() {
@@ -162,11 +107,20 @@ async function importJson(context: Extract<Awaited<ReturnType<typeof getWorkspac
   if (totalRows === 0) throw new ImportValidationError("JSON 文件中没有可导入的记录。");
   if (totalRows > maxImportedRows) throw new ImportValidationError("单次最多导入 2000 条记录。");
 
-  const imported: PortabilityResult["imported"] = [];
+  // Prepare and validate every table first: a malformed row must fail the
+  // import before any table is written, instead of leaving earlier tables
+  // already committed.
+  const preparedByTable = new Map<PortableTable, Array<Record<string, unknown>>>();
   for (const table of importOrder) {
     const rows = snapshot.data[table];
     if (!rows?.length) continue;
-    const prepared = prepareRows(table, rows, context.workspace.id, context.user.id);
+    preparedByTable.set(table, prepareRows(table, rows, context.workspace.id, context.user.id));
+  }
+
+  const imported: PortabilityResult["imported"] = [];
+  for (const table of importOrder) {
+    const prepared = preparedByTable.get(table);
+    if (!prepared) continue;
     const { error } = await context.supabase.from(table).insert(prepared);
     if (error) throw error;
     imported.push({ table, count: prepared.length });
