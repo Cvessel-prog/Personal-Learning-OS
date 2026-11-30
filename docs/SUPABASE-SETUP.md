@@ -41,7 +41,6 @@ Email provider、6 位 OTP 模板和 Redirect URL 仍需在 Dashboard 手动配�
 
 > 这两个值会被打包进浏览器，是公开的、不可绕过 RLS 的。
 
-3. （可选，未来后端会用）同页底部复制 **service_role** key，填到 `SUPABASE_SERVICE_ROLE_KEY`。**注意：这个 key 能绕过 RLS，绝不能出现在浏览器代码里，仅服务端使用**。
 
 ## 3. 创建项目根目录的 `.env.local`
 
@@ -51,8 +50,6 @@ Email provider、6 位 OTP 模板和 Redirect URL 仍需在 Dashboard 手动配�
 NEXT_PUBLIC_SUPABASE_URL=https://你的项目ID.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOi... 你的anon key
 
-# 仅服务端使用；当前前端不会读它，留空也能跑登录/注册
-SUPABASE_SERVICE_ROLE_KEY=
 
 # AI 模型网关（Phase 1 不强制，先留空）
 AI_PROVIDER_KEY=
@@ -136,7 +133,7 @@ supabase db push
 
 - **免费项目 OTP 邮件**每小时约 4 封、同 IP 触发风控时会更慢，仅供本地调试够用。
 - 正式部署前强烈建议在 **Authentication → SMTP Settings** 接入自建 SMTP（如 Resend、Mailgun、阿里云邮件推送），把 Supabase 内置邮件关掉，避免被限流。
-- **Anon key 可以公开**，但 `service_role` 必须只在服务端使用；Phase 2 起所有写后台操作的代码会要求读 `SUPABASE_SERVICE_ROLE_KEY`。
+- **Anon key 可以公开**。本项目目前只使用 anon key 配合 RLS，代码不读取 `service_role`；如果以后新增仅服务端的逻辑，再单独引入并妥善保管，不要写进浏览器可见的配置里。
 
 ## 9. 常见错误速查
 
