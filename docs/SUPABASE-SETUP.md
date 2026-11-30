@@ -8,7 +8,7 @@
 
 此前记录的云端配置是历史操作记录，不代表当前工作区已经可用。请在项目根目录创建 `.env.local` 并填写 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_ANON_KEY`，然后重启开发服务器；是否已填写以你本地环境为准。
 
-需要按顺序执行 `supabase/migrations/` 下的全部 migration（共 7 条）：
+需要按顺序执行 `supabase/migrations/` 下的全部 migration（共 8 条）：
 
 1. `supabase/migrations/20260830000000_phase1_initial_schema.sql`
 2. `supabase/migrations/20260831000000_phase_a_integrity.sql`
@@ -17,6 +17,7 @@
 5. `supabase/migrations/20260901010000_phase2_cognitive_evolution.sql`
 6. `supabase/migrations/20260901020000_ai_understanding_review.sql`
 7. `supabase/migrations/20261111000000_enforce_append_only_history.sql`
+8. `supabase/migrations/20261112000000_core_insert_creator_integrity.sql`
 
 Email provider、6 位 OTP 模板和 Redirect URL 仍需在 Dashboard 手动配置。免费项目默认邮件服务通常不能通过 API 修改模板，必须将 Magic Link / Confirm signup 模板改为显示 `{{ .Token }}`，具体步骤见第 5 节。
 ## 1. 在 Supabase 创建免费项目
@@ -92,14 +93,14 @@ AI_API_KEY=
 
 ## 6. 在 Supabase 里执行数据库 migration
 
-项目里的 `supabase/migrations/` 文件（共 7 条）按时间顺序定义表、索引、触发器、事务函数和 RLS。请全部执行，不要只执行初始 migration。
+项目里的 `supabase/migrations/` 文件（共 8 条）按时间顺序定义表、索引、触发器、事务函数和 RLS。请全部执行，不要只执行初始 migration。
 
 执行方式二选一：
 
 ### 方式 A：用 Supabase SQL Editor（最简单）
 
 1. Supabase Dashboard → **SQL Editor → New query**。
-2. 按顺序把 `supabase/migrations/` 下全部 7 条文件的完整内容粘贴并执行（从 `20260830000000_phase1_initial_schema.sql` 到 `20261111000000_enforce_append_only_history.sql`）。
+2. 按顺序把 `supabase/migrations/` 下全部 8 条文件的完整内容粘贴并执行（从 `20260830000000_phase1_initial_schema.sql` 到 `20261112000000_core_insert_creator_integrity.sql`）。
 3. 点 Run。
 4. 切到 **Table Editor**，确认看到 `profiles`、`workspaces`、`workspace_members`、`notes`、`knowledge`、`reflections` 等表。
 
