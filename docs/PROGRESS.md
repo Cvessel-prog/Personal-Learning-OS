@@ -14,7 +14,7 @@ V1 收口阶段。Phase A / 1 / 2、P1.5、P2.1、Import/Export MVP、只读 AI 
 - PR #6：多成员 Workspace 运行时支持、密码找回 / 注册确认回调路由（https://github.com/XY-code1/Personal-Learning-OS/pull/6）。
 - PR #7：Knowledge Detail 关联链接不再指向占位模块（https://github.com/XY-code1/Personal-Learning-OS/pull/7）。
 
-自动化验证：npm run lint / typecheck / test / build 全部通过（PR #7 合并后测试 19/19）。
+自动化验证：npm run lint / typecheck / test / build 全部通过。
 
 剩余 V1 工作见 docs/ROADMAP.md 的「V1 收口待办」；最优先仍是 Projects / Experiments / Topics / Reflections / Settings 占位模块升级、Global Search 实现、JSON 导入冲突预览与原子导入。
 
@@ -87,9 +87,9 @@ V1 功能范围已冻结，当前在不破坏既有模块的前提下增量实�
 - 路由检查覆盖 Dashboard、Inbox、Notes、Knowledge、Explore、Topics、Projects、Tasks、Experiments、Reflections、Timeline、Search、AI、Import / Export、Settings；均能返回对应页面，没有 404。
 - Explore 使用 knowledge 生成节点、knowledge_relations 生成边，并通过 Promise.all 批量读取版本、Evidence、Reflection、Project、Experiment、Gap、Topic 和 Relation 指标；未发现 mock node、mock edge 或按节点循环查询。
 - Notes、Knowledge、Tasks 的 query/action 均通过 getWorkspaceContext 或 requireWorkspaceContext 获取当前用户 Workspace；Dashboard、Inbox、Knowledge Detail、Constellation Inspector 复用同一隔离边界。
-- 本地 migration 共 6 条：初始 schema、Phase A integrity、Phase A transaction、Cognitive Layer MVP、Cognitive Evolution、AI Understanding Review。初始 schema 已包含 Projects、Experiments、Reflections、Topics、Tags、Timeline、全部核心 join 表和通用 RLS；Cognitive migration 新增 learning_evidence、knowledge_gaps，并复用 knowledge_versions、reflection_versions、knowledge_tasks、timeline_events。
+- 本地 migration 依次为：初始 schema、Phase A integrity、Phase A transaction、Cognitive Layer MVP、Cognitive Evolution、AI Understanding Review，后续再补充 append-only 约束与核心表 created_by 完整性。初始 schema 已包含 Projects、Experiments、Reflections、Topics、Tags、Timeline、全部核心 join 表和通用 RLS；Cognitive migration 新增 learning_evidence、knowledge_gaps，并复用 knowledge_versions、reflection_versions、knowledge_tasks、timeline_events。
 - 当前开发 bypass 只允许绕过 UI 登录重定向，不伪造 Supabase Session、不关闭 RLS、不为数据查询使用 service role；因此浏览器开发态无法证明真实用户数据交互，非空 Explore 和跨用户隔离仍需要真实 Session 人工验收。
-- 本次基线验证：npm run lint 通过；npm run typecheck 通过；npm test 通过，9/9；npm run build 通过。仓库当前没有历史 Git commit，git status 显示项目文件均为未跟踪状态，未发现可比较的历史 diff。
+- 本次基线验证：npm run lint 通过；npm run typecheck 通过；npm test 通过；npm run build 通过。
 
 ## V1 剩余问题清单
 
@@ -99,11 +99,10 @@ V1 功能范围已冻结，当前在不破坏既有模块的前提下增量实�
 2. Experiments：没有实验 CRUD，无法把项目实践变成可回看的验证记录。
 3. Topics / Tags：schema 和 join 表已存在，但创建、管理、筛选、关联 UI 均未接入。
 4. Reflections：Knowledge Detail 可创建 v1，但独立 Reflections 页面、列表、编辑和版本继续记录缺失。
-5. Timeline：事件写入已存在，主页面却没有读取查询，是当前最明确的 Broken flow。
-6. Global Search：输入控件无搜索行为，搜索 API、结果模型和跨模块查询均未实现。
-7. Import / Export：Markdown/TXT Note 导入与 Markdown/JSON 导出已完成 MVP；JSON 冲突预览、跨表原子导入和 Obsidian 目录导入仍未完成。
-8. Settings：profile、Workspace 设置、偏好与 AI 配置没有读写页面。
-9. AI Assistant：/ai 已有只读问答 MVP；仍缺少流式对话、Personal RAG、精确 Citation、Tool Calling、异步 Run 和持久化会话。
+5. Global Search：输入控件无搜索行为，搜索 API、结果模型和跨模块查询均未实现。
+6. Import / Export：Markdown/TXT Note 导入与 Markdown/JSON 导出已完成 MVP；JSON 冲突预览、跨表原子导入和 Obsidian 目录导入仍未完成。
+7. Settings：profile、Workspace 设置、偏好与 AI 配置没有读写页面。
+8. AI Assistant：/ai 已有只读问答 MVP；仍缺少流式对话、Personal RAG、精确 Citation、Tool Calling、异步 Run 和持久化会话。
 
 ### 关系断点
 
@@ -198,17 +197,16 @@ V1 功能范围已冻结，当前在不破坏既有模块的前提下增量实�
 
 ## 推荐的依赖执行顺序
 
-当前不要进入新功能开发。下一次恢复应从 P0.1 Timeline read model 开始，之后按以下顺序推进：
+当前不要进入新功能开发。下一次恢复建议从下面仍缺的核心模块开始，按以下顺序推进：
 
-1. Timeline 读取页与时间线查询。
-2. Projects 最小 CRUD 和详情基础。
-3. Experiments 最小 CRUD，并连接 Project。
-4. Reflections 独立列表/详情/版本入口，并连接 Knowledge。
-5. Topics / Tags 管理、关联、筛选。
-6. 补齐 Notes、Knowledge、Tasks 的跨模块关系管理。
-7. 用真实用户完成 P0 / P1 全链路和 RLS 人工验收。
-8. 配置并验收 P1.5 Review 后，再开始 P3 AI Assistant。
-9. 按 P4 → P5 → P6 → P7 → P8 → P9 → P10 顺序推进。
+1. Projects 最小 CRUD 和详情基础。
+2. Experiments 最小 CRUD，并连接 Project。
+3. Reflections 独立列表/详情/版本入口，并连接 Knowledge。
+4. Topics / Tags 管理、关联、筛选。
+5. 补齐 Notes、Knowledge、Tasks 的跨模块关系管理。
+6. 用真实用户完成 P0 / P1 全链路和 RLS 人工验收。
+7. 配置并验收 P1.5 Review 后，再开始 P3 AI Assistant。
+8. 按 P4 → P5 → P6 → P7 → P8 → P9 → P10 顺序推进。
 
 本轮完成 V1 审计，并新增 Import / Export 与只读 AI Assistant MVP；没有新增 migration、依赖或数据库结构修改。
 
