@@ -125,6 +125,7 @@ export async function getConstellationSnapshot(): Promise<ConstellationResult> {
   const projectIds = new Map<string, Set<string>>();
   const experimentIds = new Map<string, Set<string>>();
   const gapStatuses = new Map<string, Set<string>>();
+  const openGapCounts = new Map<string, number>();
   const topicIds = new Map<string, Set<string>>();
   const lastVersionDates = new Map<string, string>();
   const relatedIds = new Map<string, Set<string>>();
@@ -138,7 +139,10 @@ export async function getConstellationSnapshot(): Promise<ConstellationResult> {
   for (const row of (reflectionsResult.data ?? []) as ReflectionLinkRow[]) addToSet(reflectionIds, row.knowledge_id, row.reflection_id);
   for (const row of (projectsResult.data ?? []) as ProjectLinkRow[]) addToSet(projectIds, row.knowledge_id, row.project_id);
   for (const row of (experimentsResult.data ?? []) as ExperimentLinkRow[]) addToSet(experimentIds, row.knowledge_id, row.experiment_id);
-  for (const row of (gapsResult.data ?? []) as GapRow[]) addToSet(gapStatuses, row.knowledge_id, row.status);
+  for (const row of (gapsResult.data ?? []) as GapRow[]) {
+    addToSet(gapStatuses, row.knowledge_id, row.status);
+    if (row.status === "open" || row.status === "in_progress") increment(openGapCounts, row.knowledge_id);
+  }
   for (const row of (topicsResult.data ?? []) as TopicLinkRow[]) addToSet(topicIds, row.knowledge_id, row.topic_id);
 
   const edges: ConstellationEdge[] = [];
@@ -170,7 +174,7 @@ export async function getConstellationSnapshot(): Promise<ConstellationResult> {
       reflectionCount: nodeReflectionIds,
       projectCount: nodeProjectIds,
       experimentCount: nodeExperimentIds,
-      openGapCount: nodeGapStatuses.filter((status) => status === "open" || status === "in_progress").length,
+      openGapCount: openGapCounts.get(row.id) ?? 0,
       relatedKnowledgeCount: relatedIds.get(row.id)?.size ?? 0,
       lastChangedAt: maxDate(row.updated_at, lastVersionDates.get(row.id)),
       topicIds: Array.from(topicIds.get(row.id) ?? []),
