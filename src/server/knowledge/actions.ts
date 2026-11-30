@@ -55,8 +55,9 @@ export async function archiveKnowledgeAction(formData: FormData): Promise<Action
   try {
     const context = await requireWorkspaceContext();
     const id = requiredUuid(formData, "id");
-    const { error } = await context.supabase.from("knowledge").update({ status: "deleted", deleted_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", context.workspace.id).neq("status", "deleted");
+    const { data: archived, error } = await context.supabase.from("knowledge").update({ status: "deleted", deleted_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", context.workspace.id).neq("status", "deleted").select("id").maybeSingle();
     if (error) throw error;
+    if (!archived) return { ok: false, message: "知识卡片不存在或已被归档。" };
     await recordTimelineEvent(context.supabase, { workspaceId: context.workspace.id, actorId: context.user.id, eventType: "knowledge_archived", entityType: "knowledge", entityId: id, title: "归档一条知识" });
     refreshKnowledge(id);
     return { ok: true, message: "知识卡片已归档。", id };

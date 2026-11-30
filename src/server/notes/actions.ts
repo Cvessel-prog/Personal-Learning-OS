@@ -52,8 +52,9 @@ export async function archiveNoteAction(formData: FormData): Promise<ActionResul
   try {
     const context = await requireWorkspaceContext();
     const id = requiredUuid(formData, "id");
-    const { error } = await context.supabase.from("notes").update({ status: "deleted", deleted_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", context.workspace.id).neq("status", "deleted");
+    const { data: archived, error } = await context.supabase.from("notes").update({ status: "deleted", deleted_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", context.workspace.id).neq("status", "deleted").select("id").maybeSingle();
     if (error) throw error;
+    if (!archived) return { ok: false, message: "笔记不存在或已被归档。" };
     await recordTimelineEvent(context.supabase, { workspaceId: context.workspace.id, actorId: context.user.id, eventType: "note_archived", entityType: "note", entityId: id, title: "归档一条笔记" });
     refreshNotes();
     return { ok: true, message: "笔记已归档。", id };

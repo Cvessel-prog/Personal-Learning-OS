@@ -53,8 +53,9 @@ export async function updateTaskAction(formData: FormData): Promise<ActionResult
     const priority = parseInteger(formData, "priority", 1, 4, 2);
     const dueAt = parseDueAt(formData);
     const completedAt = status === "done" ? new Date().toISOString() : null;
-    const { error } = await context.supabase.from("tasks").update({ title, description, task_kind: taskKind, status, priority, due_at: dueAt, completed_at: completedAt }).eq("id", id).eq("workspace_id", context.workspace.id).is("deleted_at", null);
+    const { data: updated, error } = await context.supabase.from("tasks").update({ title, description, task_kind: taskKind, status, priority, due_at: dueAt, completed_at: completedAt }).eq("id", id).eq("workspace_id", context.workspace.id).is("deleted_at", null).select("id").maybeSingle();
     if (error) throw error;
+    if (!updated) return { ok: false, message: "任务不存在或已被归档。" };
     await recordTimelineEvent(context.supabase, { workspaceId: context.workspace.id, actorId: context.user.id, eventType: status === "done" ? "task_completed" : "task_updated", entityType: "task", entityId: id, title, summary: description });
     refreshTasks();
     return { ok: true, message: status === "done" ? "任务已完成。" : "任务已更新。", id };
@@ -67,8 +68,9 @@ export async function archiveTaskAction(formData: FormData): Promise<ActionResul
   try {
     const context = await requireWorkspaceContext();
     const id = requiredUuid(formData, "id");
-    const { error } = await context.supabase.from("tasks").update({ status: "cancelled", deleted_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", context.workspace.id).is("deleted_at", null);
+    const { data: archived, error } = await context.supabase.from("tasks").update({ status: "cancelled", deleted_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", context.workspace.id).is("deleted_at", null).select("id").maybeSingle();
     if (error) throw error;
+    if (!archived) return { ok: false, message: "任务不存在或已被归档。" };
     await recordTimelineEvent(context.supabase, { workspaceId: context.workspace.id, actorId: context.user.id, eventType: "task_archived", entityType: "task", entityId: id, title: "归档一项任务" });
     refreshTasks();
     return { ok: true, message: "任务已归档。", id };
