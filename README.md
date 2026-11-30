@@ -32,7 +32,7 @@
 
 ### 前置要求
 
-- Node.js 20+
+- Node.js 22.18+
 - 一个 [Supabase](https://supabase.com/) 项目（免费档即可）
 
 ### 1. 配置环境变量
